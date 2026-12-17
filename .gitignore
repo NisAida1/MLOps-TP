@@ -4,3 +4,4 @@ confusion_matrix.png
 __pycache__/
 .pytest_cache/
 data/raw/churn_production_drifted.csv
+drift_report.html
