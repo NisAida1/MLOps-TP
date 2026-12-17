@@ -55,3 +55,11 @@ git commit -m "feat(tp1): add parameterized training pipeline and mlflow trackin
 git tag
 git status
 ```
+
+### Vérifications visuelles
+
+Le graphique par défaut de Compare affiche l’accuracy. Le tableau de la section 2 reprend également le F1 et la ROC-AUC des trois runs.
+
+![Comparaison des trois runs dans MLflow](preuves/comparaison.png)
+
+![Version 1 et alias production dans MLflow](preuves/registre.png)
