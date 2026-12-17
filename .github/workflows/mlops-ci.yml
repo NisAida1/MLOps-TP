@@ -10,7 +10,7 @@ permissions:
 
 jobs:
   test-and-build:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-22.04
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -37,3 +37,4 @@ jobs:
           curl -fsS -X POST http://localhost:8080/predict -H 'Content-Type: application/json' \
             -d '{"anciennete_mois":48,"facture_mensuelle":45.0,"appels_sav":0,"type_contrat":"Deux_ans"}' | tee prediction.json
           jq -e '.churn_prediction == 0 and .risque == "Faible"' prediction.json
+
