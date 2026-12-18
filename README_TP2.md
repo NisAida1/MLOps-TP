@@ -10,14 +10,15 @@ Le registre local contient des références absolues vers les artefacts des runs
 
 ### Rejouer les contrôles
 
-Depuis la [racine du projet](README.md), dans l’environnement activé, utiliser le registre après le TP 1. Pour tester directement le modèle livré, omettre la première ligne PowerShell.
+Depuis la [racine du projet](README.md), dans l’environnement activé, utiliser le registre après le TP 1. Pour tester directement le modèle livré, omettre la ligne MODEL_URI.
 
 ```powershell
+$env:API_KEY = python -c "import secrets; print(secrets.token_hex(32))"
 $env:MODEL_URI = "models:/churn-predictor@production"
 uvicorn src.app:app --reload --port 8000
 ```
 
-Sous Bash, utiliser `export MODEL_URI=models:/churn-predictor@production`. Dans [Swagger UI](http://127.0.0.1:8000/docs), ouvrir POST /predict, choisir **Try it out**, saisir le corps suivant puis **Execute**.
+Sous Bash, [configurer la clé](README.md#tester-et-démarrer-lapi) puis utiliser `export MODEL_URI=models:/churn-predictor@production`. Dans [Swagger UI](http://127.0.0.1:8000/docs), saisir la clé via **Authorize**, ouvrir POST /predict, choisir **Try it out**, saisir le corps suivant puis **Execute**.
 
 ```json
 {"anciennete_mois":2,"facture_mensuelle":95.5,"appels_sav":4,"type_contrat":"Mensuel"}
@@ -30,10 +31,11 @@ Le contrôle sur le registre renvoie HTTP 200, classe 1 et `Eleve`, graphie du t
 Dans Git Bash ou Linux, moteur Docker actif, reproduire le contrôle réalisé sur le runner GitHub. Attendre la fin du démarrage Uvicorn avant les requêtes.
 
 ```sh
+export API_KEY="$(python -c 'import secrets; print(secrets.token_hex(32))')"
 docker build -t churn-api:v1 .
-docker run -d --name churn-service -p 8080:8000 churn-api:v1
+docker run -d --name churn-service -e API_KEY -p 127.0.0.1:8080:8000 churn-api:v1
 curl http://localhost:8080/health
-curl -X POST http://localhost:8080/predict -H 'Content-Type: application/json' -d '{"anciennete_mois":48,"facture_mensuelle":45.0,"appels_sav":0,"type_contrat":"Deux_ans"}'
+curl -X POST http://localhost:8080/predict -H "X-API-Key: $API_KEY" -H 'Content-Type: application/json' -d '{"anciennete_mois":48,"facture_mensuelle":45.0,"appels_sav":0,"type_contrat":"Deux_ans"}'
 docker stop churn-service && docker rm churn-service
 ```
 
@@ -71,7 +73,7 @@ Après validation, promouvoir le candidat, exporter le modèle, rejouer les test
 
 ## 4. Preuves d’intégration
 
-`pytest -v` a validé les trois tests de santé, de prédiction et de rejet des entrées invalides. Les 16 avertissements n’ont pas interrompu les tests. Le workflow vérifie les push et pull requests vers main et master. Le modèle est suivi par Git. Le rapport HTML, les CSV et mlruns restent locaux.
+Lors du TP initial, `pytest -v` a validé les trois tests de santé, de prédiction et de rejet des entrées invalides. Les 16 avertissements n’ont pas interrompu les tests. Le workflow vérifie les push et pull requests vers main et master. Le modèle est suivi par Git. Le rapport HTML, les CSV et mlruns restent locaux.
 
 [Exécution validée du pipeline](https://github.com/NisAida1/MLOps-TP/actions/runs/50083767830) · La première tentative sous ubuntu-latest a échoué avant l’installation car Ubuntu 26.04 ne proposait pas Python 3.9 via setup-python. Le runner Ubuntu 22.04 permet de conserver la version demandée. L’image Docker utilise python:3.9-slim.
 

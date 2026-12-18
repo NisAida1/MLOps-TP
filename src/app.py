@@ -1,13 +1,27 @@
 import os
+import secrets
 from contextlib import asynccontextmanager
 from typing import Literal
 
 import mlflow.pyfunc
 import pandas as pd
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Security
+from fastapi.security import APIKeyHeader
 from pydantic import BaseModel, ConfigDict, Field
 
 MODEL_URI = os.getenv("MODEL_URI", "models/production_model")
+
+
+api_key = APIKeyHeader(name="X-API-Key", auto_error=False)
+
+
+def require_api_key(key: str = Security(api_key)):
+    expected = os.getenv("API_KEY", "").strip()
+    if not expected:
+        raise HTTPException(status_code=503, detail="Authentification non configurée")
+    if not key or not secrets.compare_digest(key.encode(), expected.encode()):
+        raise HTTPException(status_code=401, detail="Clé API absente ou invalide",
+                            headers={"WWW-Authenticate": "APIKey"})
 
 
 @asynccontextmanager
@@ -15,9 +29,9 @@ async def lifespan(app):
     app.state.model = None
     try:
         app.state.model = mlflow.pyfunc.load_model(MODEL_URI)
-        print(f"Modèle chargé avec succès depuis : {MODEL_URI}", flush=True)
-    except Exception as exc:
-        print(f"Chargement impossible depuis {MODEL_URI} ({exc})", flush=True)
+        print("Modèle chargé", flush=True)
+    except Exception:
+        print("Chargement du modèle impossible", flush=True)
     yield
     app.state.model = None
 
@@ -36,10 +50,10 @@ class ClientFeatures(BaseModel):
 
 @app.get("/health")
 def health_check():
-    return {"status": "ok", "model_loaded": app.state.model is not None, "model_uri": MODEL_URI}
+    return {"status": "ok", "model_loaded": app.state.model is not None}
 
 
-@app.post("/predict")
+@app.post("/predict", dependencies=[Security(require_api_key)])
 def predict_churn(client: ClientFeatures):
     if app.state.model is None:
         raise HTTPException(status_code=503, detail="Modèle non disponible")

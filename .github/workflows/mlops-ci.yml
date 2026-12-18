@@ -24,17 +24,25 @@ jobs:
           pip check
       - name: Tests de l'API
         run: pytest -v
+      - name: Vérification du stockage DVC local
+        run: bash tests/check_dvc.sh
       - name: Construction Docker
         run: |
           docker build -t churn-api-ci-test .
           docker tag churn-api-ci-test churn-api:v1
       - name: Vérification du conteneur
         run: |
-          docker run -d --name churn-service -p 8080:8000 churn-api:v1
+          export API_KEY="$(openssl rand -hex 32)"
+          echo "::add-mask::$API_KEY"
+          docker run -d --name churn-service -e API_KEY -p 127.0.0.1:8080:8000 churn-api:v1
           trap 'docker logs churn-service; docker stop churn-service && docker rm churn-service' EXIT
           curl -fsS --retry 20 --retry-delay 2 --retry-all-errors http://localhost:8080/health | tee health.json
           jq -e '.model_loaded == true' health.json
-          curl -fsS -X POST http://localhost:8080/predict -H 'Content-Type: application/json' \
-            -d '{"anciennete_mois":48,"facture_mensuelle":45.0,"appels_sav":0,"type_contrat":"Deux_ans"}' | tee prediction.json
+          url=http://localhost:8080/predict
+          payload='{"anciennete_mois":48,"facture_mensuelle":45.0,"appels_sav":0,"type_contrat":"Deux_ans"}'
+          code=$(curl -sS -o /dev/null -w '%{http_code}' "$url" -H 'Content-Type: application/json' -d "$payload")
+          test "$code" = 401
+          curl -fsS "$url" -H "X-API-Key: $API_KEY" -H 'Content-Type: application/json' \
+            -d "$payload" | tee prediction.json
           jq -e '.churn_prediction == 0 and .risque == "Faible"' prediction.json
 
