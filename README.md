@@ -19,7 +19,24 @@ python -m pip check
 
 Sous Linux ou macOS, créer l’environnement avec `python3 -m venv .venv` puis l’activer avec `source .venv/bin/activate`. Réactiver à chaque terminal. Après déplacement, recréer l’environnement et refaire les runs dans un registre neuf pour éviter les chemins absolus obsolètes.
 
+## Tester et démarrer l’API
+
+Depuis la racine, lancer `python -m pytest -q`. Les tests utilisent le modèle livré et une clé temporaire. Aucun registre MLflow ni stockage externe n’est nécessaire.
+
+Pour démarrer le service sous Bash, générer une clé dans le terminal du serveur.
+
+```sh
+export API_KEY="$(python -c 'import secrets; print(secrets.token_hex(32))')"
+uvicorn src.app:app --host 127.0.0.1 --port 8000
+```
+
+Sous PowerShell, utiliser `$env:API_KEY = python -c "import secrets; print(secrets.token_hex(32))"` avant la même commande Uvicorn. Transmettre cette clé au client par un canal sécurisé. Dans [Swagger UI](http://127.0.0.1:8000/docs), cliquer sur **Authorize** et saisir la clé. Voir les [exemples du TP 2](README_TP2.md).
+
+`GET /health` reste public et indique si le modèle est chargé. `POST /predict` exige l’en-tête `X-API-Key`. Une clé absente ou incorrecte entraîne une réponse 401, un corps invalide avec clé valide une 422. Sans variable `API_KEY` configurée ou si le modèle est indisponible, la prédiction est désactivée (503). Hors développement local, utiliser HTTPS et un gestionnaire de secrets. Ne jamais versionner la clé.
+
 ## Retrouver les données
+
+Pour vérifier la version courante sans toucher aux données locales, lancer `bash tests/check_dvc.sh`. Comme GitHub Actions, ce script clone le dernier commit dans un répertoire temporaire, régénère les 1 500 lignes, vérifie le pointeur, puis teste un envoi et une récupération DVC avec un cache vide. Il compare les deux CSV octet par octet avant nettoyage.
 
 Le stockage DVC local est un dossier frère du dépôt. Sur une autre machine, copier ce dossier ou le reconstruire avec le générateur déterministe. Dans un clone propre, avec le stockage déjà disponible, exécuter `dvc pull`. Pour régénérer les deux objets en son absence, utiliser les commandes suivantes depuis main, sans modifications locales.
 
@@ -35,7 +52,7 @@ dvc push
 dvc status
 ```
 
-Vérifier que le pointeur reste inchangé avec `git diff --exit-code data/raw/churn.csv.dvc`. Le modèle exporté est directement utilisable par l’API sans reconstituer les expériences.
+Vérifier que le pointeur reste inchangé avec `git diff --ignore-cr-at-eol --exit-code data/raw/churn.csv.dvc`. Le modèle exporté est directement utilisable par l’API sans reconstituer les expériences.
 
 ## Historique initial du TP 1
 
